@@ -1,0 +1,17 @@
+
+══════════════════════════════════════════════════════════
+  SCENE BIAS DIAGNOSTIC RESULTS
+══════════════════════════════════════════════════════════
+  Normal  (rgb)         :  83.69%
+  Person-only           :  83.27%
+  Background-only       :   2.33%
+──────────────────────────────────────────────────────────
+  Robustness gap        :   0.42%
+    (normal - person_only; lower = more robust)
+
+  Background bias score :   2.78%
+    (bg_only acc / normal acc; higher = more scene-biased)
+
+  Interpretation:
+  ✓ Low scene bias
+══════════════════════════════════════════════════════════

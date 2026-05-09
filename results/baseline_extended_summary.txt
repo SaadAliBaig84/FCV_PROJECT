@@ -1,0 +1,16 @@
+
+==========================================================
+  SCENE BIAS RESULTS — BASELINE_EXTENDED
+==========================================================
+  Normal  (rgb)         :  84.64%
+  Person-only           :  84.46%
+  Background-only       :   3.25%
+----------------------------------------------------------
+  Robustness gap        :   0.19%
+    (normal - person_only; lower = more robust)
+
+  Background bias score :   3.84%
+    (bg_only / normal; higher = more scene-biased)
+
+  Interpretation: Low scene bias
+==========================================================

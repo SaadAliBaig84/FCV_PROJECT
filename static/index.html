@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ActionScope — UCF-101 Recognition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b0c0f; --surface: #13151a; --surface2: #1c1e26;
+    --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.13);
+    --text: #e8e9ec; --muted: #6b6f7d;
+    --accent: #7c6af7; --accent2: #a594f9; --accent-glow: rgba(124,106,247,0.18);
+    --green: #3ecf8e; --amber: #f5a623; --red: #f55f5f;
+    --teal: #38bdf8; --teal-glow: rgba(56,189,248,0.15);
+    --mono: 'DM Mono', monospace; --display: 'Syne', sans-serif;
+  }
+  html, body { min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--display); font-size: 15px; line-height: 1.6; }
+
+  /* ── Layout ── */
+  .shell { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
+  header { padding: 1.5rem 2.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface); }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-mark { width: 34px; height: 34px; border-radius: 8px; background: var(--accent); display: flex; align-items: center; justify-content: center; }
+  .logo-mark svg { width: 18px; height: 18px; }
+  .logo-text { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+  .logo-sub { font-size: 0.7rem; font-family: var(--mono); color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  #status-pill { display: flex; align-items: center; gap: 7px; padding: 5px 14px; border-radius: 100px; background: var(--surface2); border: 1px solid var(--border2); font-size: 0.72rem; font-family: var(--mono); color: var(--muted); }
+  #status-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  #status-pill.ready .dot { background: var(--green); }
+  #status-pill.ready { color: var(--green); border-color: rgba(62,207,142,0.25); }
+  #status-pill.error .dot { background: var(--red); }
+  #status-pill.error { color: var(--red); }
+  main { padding: 3rem 2.5rem; max-width: 1100px; margin: 0 auto; width: 100%; }
+
+  /* ── Hero ── */
+  .hero { margin-bottom: 2rem; }
+  .hero h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; margin-bottom: 0.5rem; }
+  .hero h1 span { background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .hero p { color: var(--muted); font-size: 0.88rem; font-family: var(--mono); }
+
+  /* ── Drop Zone ── */
+  #drop-zone { position: relative; border: 1.5px dashed var(--border2); border-radius: 16px; padding: 3rem 2rem; text-align: center; cursor: pointer; transition: all 0.25s; background: var(--surface); overflow: hidden; margin-bottom: 1.5rem; }
+  #drop-zone::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, var(--accent-glow), transparent 70%); opacity: 0; transition: opacity 0.3s; }
+  #drop-zone:hover, #drop-zone.drag-over { border-color: var(--accent); }
+  #drop-zone:hover::before, #drop-zone.drag-over::before { opacity: 1; }
+  .dz-icon { width: 50px; height: 50px; margin: 0 auto 1rem; background: var(--surface2); border: 1px solid var(--border2); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--accent2); }
+  .dz-icon svg { width: 24px; height: 24px; }
+  .dz-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.3rem; }
+  .dz-hint { font-size: 0.75rem; font-family: var(--mono); color: var(--muted); }
+  .dz-formats { display: flex; gap: 6px; justify-content: center; margin-top: 1rem; flex-wrap: wrap; }
+  .dz-formats span { font-size: 0.65rem; font-family: var(--mono); padding: 2px 8px; border-radius: 4px; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); text-transform: uppercase; }
+  #file-input { display: none; }
+
+  /* ── Preview ── */
+  #preview-area { display: none; margin-bottom: 1.5rem; border-radius: 14px; overflow: hidden; border: 1px solid var(--border2); background: var(--surface); }
+  .preview-header { padding: 0.85rem 1.25rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+  .file-meta { display: flex; align-items: center; gap: 10px; }
+  .file-icon { width: 28px; height: 28px; border-radius: 6px; background: var(--surface2); display: flex; align-items: center; justify-content: center; color: var(--accent2); }
+  .file-name { font-size: 0.85rem; font-weight: 600; }
+  .file-size { font-size: 0.7rem; font-family: var(--mono); color: var(--muted); }
+  #preview-video { width: 100%; max-height: 280px; display: block; object-fit: cover; background: #000; }
+  .btn-clear { font-size: 0.72rem; font-family: var(--mono); color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; transition: all 0.2s; }
+  .btn-clear:hover { border-color: var(--border2); color: var(--text); }
+
+  /* ── Model selector ── */
+  .model-selector { display: none; gap: 12px; margin-bottom: 1.5rem; }
+  .model-card { flex: 1; padding: 1rem 1.2rem; border-radius: 12px; border: 1.5px solid var(--border2); background: var(--surface); cursor: pointer; transition: all 0.2s; position: relative; }
+  .model-card:hover { border-color: var(--border2); background: var(--surface2); }
+  .model-card.selected-baseline { border-color: var(--accent); background: rgba(124,106,247,0.06); }
+  .model-card.selected-debiased { border-color: var(--teal); background: var(--teal-glow); }
+  .model-card.both-selected { border-color: var(--amber); background: rgba(245,166,35,0.06); }
+  .model-card.selected-extended { border-color: var(--green); background: rgba(62,207,142,0.06); }
+  .panel-dot.extended { background: var(--green); }
+  .panel-label.extended { color: var(--green); }
+  .pred-rank.top.extended-panel { color: var(--green); }
+  .extended-panel .pred-bar-fill { background: var(--green); }
+  .pred-pct.top.extended-panel { color: var(--green); }
+  .model-tag { font-size: 0.62rem; font-family: var(--mono); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.4rem; }
+  .model-tag.baseline { color: var(--accent2); }
+  .model-tag.debiased { color: var(--teal); }
+  .model-name { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.2rem; }
+  .model-desc { font-size: 0.72rem; font-family: var(--mono); color: var(--muted); }
+  .model-acc { font-size: 0.72rem; font-family: var(--mono); margin-top: 0.5rem; }
+  .model-check { position: absolute; top: 12px; right: 12px; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border2); display: flex; align-items: center; justify-content: center; font-size: 10px; transition: all 0.2s; }
+  .model-card.selected-baseline .model-check { background: var(--accent); border-color: var(--accent); }
+  .model-card.selected-debiased .model-check { background: var(--teal); border-color: var(--teal); }
+  .compare-card { flex: 0.6; padding: 1rem 1.2rem; border-radius: 12px; border: 1.5px dashed var(--border2); background: var(--surface); cursor: pointer; transition: all 0.2s; text-align: center; }
+  .compare-card:hover { border-color: var(--amber); }
+  .compare-card.active { border-color: var(--amber); background: rgba(245,166,35,0.06); }
+  .compare-tag { font-size: 0.62rem; font-family: var(--mono); color: var(--amber); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.4rem; }
+  .compare-name { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.2rem; }
+  .compare-desc { font-size: 0.7rem; font-family: var(--mono); color: var(--muted); }
+
+  /* ── Run button ── */
+  #run-btn { width: 100%; padding: 1rem; border-radius: 12px; background: var(--accent); border: none; color: #fff; font-family: var(--display); font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: all 0.2s; display: none; align-items: center; justify-content: center; gap: 9px; margin-bottom: 2rem; }
+  #run-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  #run-btn:active { transform: translateY(0); }
+  #run-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* ── Loading ── */
+  #loading-area { display: none; text-align: center; padding: 2.5rem 0; }
+  .spinner { width: 40px; height: 40px; margin: 0 auto 1rem; border-radius: 50%; border: 2px solid var(--border2); border-top-color: var(--accent); animation: spin 0.85s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-label { font-size: 0.78rem; font-family: var(--mono); color: var(--muted); animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity:0.5; } 50% { opacity:1; } }
+
+  /* ── Results ── */
+  #results-area { display: none; }
+  .results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.2rem; }
+  .results-title { font-size: 0.72rem; font-family: var(--mono); color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .run-again-btn { font-size: 0.72rem; font-family: var(--mono); color: var(--accent2); background: none; border: 1px solid rgba(165,148,249,0.25); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+  .run-again-btn:hover { border-color: var(--accent2); }
+
+  /* ── Comparison layout ── */
+  .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 1.5rem; }
+  .results-grid.triple { grid-template-columns: 1fr 1fr 1fr; }
+  .results-grid.single { grid-template-columns: 1fr; }
+  .result-panel { border-radius: 14px; border: 1px solid var(--border2); overflow: hidden; background: var(--surface); }
+  .result-panel-header { padding: 0.85rem 1.2rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+  .panel-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .panel-dot.baseline { background: var(--accent); }
+  .panel-dot.debiased { background: var(--teal); }
+  .panel-label { font-size: 0.7rem; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+  .panel-label.baseline { color: var(--accent2); }
+  .panel-label.debiased { color: var(--teal); }
+  .panel-top-class { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.03em; padding: 0.8rem 1.2rem 0; }
+  .panel-top-conf { font-size: 0.75rem; font-family: var(--mono); color: var(--muted); padding: 0.2rem 1.2rem 0.8rem; border-bottom: 1px solid var(--border); }
+
+  /* Comparison callout */
+  .comparison-callout { padding: 1rem 1.2rem; margin-bottom: 1.5rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border2); display: none; }
+  .callout-row { display: flex; align-items: center; justify-content: space-between; }
+  .callout-label { font-size: 0.72rem; font-family: var(--mono); color: var(--muted); }
+  .callout-match { font-size: 0.85rem; font-weight: 700; }
+  .callout-match.agree { color: var(--green); }
+  .callout-match.disagree { color: var(--amber); }
+
+  /* pred rows */
+  .pred-row { padding: 0.75rem 1.2rem; display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  .pred-row:last-child { border-bottom: none; }
+  .pred-row:hover { background: var(--surface2); }
+  .pred-rank { font-size: 0.7rem; font-family: var(--mono); color: var(--muted); text-align: center; }
+  .pred-rank.top { color: var(--accent2); font-weight: 600; }
+  .pred-rank.top.debiased-panel { color: var(--teal); }
+  .pred-class-name { font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; letter-spacing: -0.01em; }
+  .pred-bar-bg { height: 3px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+  .pred-bar-fill { height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.8s cubic-bezier(0.16,1,0.3,1); }
+  .debiased-panel .pred-bar-fill { background: var(--teal); }
+  .pred-pct { font-size: 0.78rem; font-family: var(--mono); color: var(--muted); min-width: 48px; text-align: right; }
+  .pred-pct.top { color: var(--accent2); }
+  .pred-pct.top.debiased-panel { color: var(--teal); }
+
+  /* info chips */
+  .info-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .info-chip { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); font-size: 0.7rem; font-family: var(--mono); color: var(--muted); }
+  .info-chip .chip-val { color: var(--text); }
+
+  /* error */
+  #error-area { display: none; background: rgba(245,95,95,0.06); border: 1px solid rgba(245,95,95,0.2); border-radius: 12px; padding: 1.2rem 1.5rem; margin-bottom: 2rem; }
+  .error-title { font-size: 0.82rem; font-weight: 600; color: var(--red); margin-bottom: 0.3rem; }
+  .error-msg { font-size: 0.75rem; font-family: var(--mono); color: var(--muted); }
+
+  footer { padding: 1.2rem 2.5rem; border-top: 1px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: space-between; font-size: 0.7rem; font-family: var(--mono); color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 18 18" fill="none"><path d="M3 3L9 1L15 3V9C15 13 9 17 9 17C9 17 3 13 3 9V3Z" stroke="white" stroke-width="1.5" fill="none"/><circle cx="9" cy="9" r="2.5" fill="white"/><path d="M9 6.5V4M9 14V11.5M6.5 9H4M14 9H11.5" stroke="white" stroke-width="1.2" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <div class="logo-text">ActionScope</div>
+        <div class="logo-sub">UCF-101 · Bias Detection Project</div>
+      </div>
+    </div>
+    <div id="status-pill"><div class="dot"></div><span id="status-text">checking...</span></div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>Video Action<br><span>Recognition</span></h1>
+      <p>Upload a clip, choose a model, and compare baseline vs debiased predictions side by side.</p>
+    </div>
+
+    <!-- Drop zone -->
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <div class="dz-icon">
+        <svg viewBox="0 0 26 26" fill="none"><rect x="2" y="2" width="22" height="22" rx="5" stroke="currentColor" stroke-width="1.5"/><path d="M9 12L13 8L17 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 8V18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      <div class="dz-title">Drop a video file here</div>
+      <div class="dz-hint">or click to browse</div>
+      <div class="dz-formats"><span>.avi</span><span>.mp4</span><span>.mov</span><span>.mkv</span></div>
+    </div>
+    <input type="file" id="file-input" accept=".avi,.mp4,.mov,.mkv,.mpeg,.mpg,.wmv,.webm,video/*">
+
+    <!-- Preview -->
+    <div id="preview-area">
+      <div class="preview-header">
+        <div class="file-meta">
+          <div class="file-icon"><svg viewBox="0 0 15 15" fill="none"><path d="M2 2h7l4 4v9H2V2z" stroke="currentColor" stroke-width="1.2"/><path d="M9 2v4h4" stroke="currentColor" stroke-width="1.2"/></svg></div>
+          <div><div class="file-name" id="file-name-display">—</div><div class="file-size" id="file-size-display">—</div></div>
+        </div>
+        <button class="btn-clear" onclick="clearFile()">Clear</button>
+      </div>
+      <div id="preview-media" style="position:relative;background:#000;min-height:160px;display:flex;align-items:center;justify-content:center;"><img id="preview-thumb" style="width:100%;max-height:280px;object-fit:contain;display:none;" /><div id="preview-loading" style="color:#6b6f7d;font-family:monospace;font-size:0.75rem;">Loading preview...</div></div>
+    </div>
+
+    <!-- Model selector -->
+    <div class="model-selector" id="model-selector">
+      <div class="model-card" id="card-baseline" onclick="toggleModel('baseline')">
+        <div class="model-check" id="check-baseline">✓</div>
+        <div class="model-tag baseline">Baseline</div>
+        <div class="model-name">R3D-18 Standard</div>
+        <div class="model-desc">Trained on RGB frames only</div>
+        <div class="model-acc" style="color:var(--accent2)">Val acc: 83.69%</div>
+      </div>
+      <div class="model-card" id="card-debiased" onclick="toggleModel('debiased')">
+        <div class="model-check" id="check-debiased">✓</div>
+        <div class="model-tag debiased">Debiased</div>
+        <div class="model-name">R3D-18 Debiased</div>
+        <div class="model-desc">Trained with bg suppression mix</div>
+        <div class="model-acc" style="color:var(--teal)">Val acc: 82.02%</div>
+      </div>
+      <div class="model-card" id="card-extended" onclick="toggleModel('extended')">
+        <div class="model-check" id="check-extended"></div>
+        <div class="model-tag" style="color:var(--green)">Control</div>
+        <div class="model-name">R3D-18 Extended</div>
+        <div class="model-desc">Baseline + 10 RGB-only epochs</div>
+        <div class="model-acc" style="color:var(--green)">Val acc: 84.64%</div>
+      </div>
+      <div class="compare-card" id="card-compare" onclick="toggleCompare()">
+        <div class="compare-tag">⚡ Compare</div>
+        <div class="compare-name">Run All Three</div>
+        <div class="compare-desc">Full side-by-side comparison</div>
+      </div>
+    </div>
+
+    <!-- Run button -->
+    <button id="run-btn" onclick="runPrediction()">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M5 3L13 8L5 13V3Z" fill="white"/></svg>
+      <span id="run-btn-label">Run Analysis</span>
+    </button>
+
+    <!-- Loading -->
+    <div id="loading-area">
+      <div class="spinner"></div>
+      <div class="loading-label" id="loading-label">Preprocessing frames...</div>
+    </div>
+
+    <!-- Error -->
+    <div id="error-area"><div class="error-title">Prediction failed</div><div class="error-msg" id="error-msg">—</div></div>
+
+    <!-- Results -->
+    <div id="results-area">
+      <div class="results-header">
+        <span class="results-title">Results</span>
+        <button class="run-again-btn" onclick="clearFile()">Run another</button>
+      </div>
+
+      <!-- Comparison callout -->
+      <div class="comparison-callout" id="comparison-callout">
+        <div class="callout-row">
+          <div>
+            <div class="callout-label">Model agreement</div>
+            <div class="callout-match" id="callout-match">—</div>
+          </div>
+          <div style="text-align:right">
+            <div class="callout-label">Confidence delta</div>
+            <div class="callout-match" id="callout-delta" style="color:var(--text)">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results panels -->
+      <div class="results-grid" id="results-grid">
+        <!-- Baseline panel -->
+        <div class="result-panel" id="panel-baseline" style="display:none">
+          <div class="result-panel-header">
+            <div class="panel-dot baseline"></div>
+            <span class="panel-label baseline">Baseline Model</span>
+          </div>
+          <div class="panel-top-class" id="baseline-top-class">—</div>
+          <div class="panel-top-conf" id="baseline-top-conf">—</div>
+          <div id="baseline-pred-list"></div>
+        </div>
+        <!-- Extended panel -->
+        <div class="result-panel" id="panel-extended" style="display:none">
+          <div class="result-panel-header">
+            <div class="panel-dot extended"></div>
+            <span class="panel-label extended">Extended Model (Control)</span>
+          </div>
+          <div class="panel-top-class" id="extended-top-class">—</div>
+          <div class="panel-top-conf" id="extended-top-conf">—</div>
+          <div id="extended-pred-list" class="extended-panel"></div>
+        </div>
+        <!-- Debiased panel -->
+        <div class="result-panel" id="panel-debiased" style="display:none">
+          <div class="result-panel-header">
+            <div class="panel-dot debiased"></div>
+            <span class="panel-label debiased">Debiased Model</span>
+          </div>
+          <div class="panel-top-class" id="debiased-top-class">—</div>
+          <div class="panel-top-conf" id="debiased-top-conf">—</div>
+          <div id="debiased-pred-list" class="debiased-panel"></div>
+        </div>
+      </div>
+
+      <!-- Info chips -->
+      <div class="info-row">
+        <div class="info-chip"><span>Device</span><span class="chip-val" id="chip-device">—</span></div>
+        <div class="info-chip"><span>Backbone</span><span class="chip-val">R3D-18</span></div>
+        <div class="info-chip"><span>Clip</span><span class="chip-val">16 frames @ 112×112</span></div>
+        <div class="info-chip"><span>Dataset</span><span class="chip-val">UCF-101 (101 classes)</span></div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span>FCV Project · FAST NUCES Karachi · Spring 2026</span>
+    <span id="footer-status">connecting to backend...</span>
+  </footer>
+</div>
+
+<script>
+  const API_BASE = 'http://localhost:5000';
+  let selectedFile = null;
+  let selectedModels = new Set(['baseline']);  // default: baseline selected
+  let compareMode = false;
+
+  // ── Status check ──
+  async function checkStatus() {
+    try {
+      const res = await fetch(`${API_BASE}/api/status`);
+      const d   = await res.json();
+      const pill = document.getElementById('status-pill');
+      const txt  = document.getElementById('status-text');
+      if (d.checkpoint_baseline && d.checkpoint_debiased) {
+        pill.className = 'ready';
+        const extTxt = d.checkpoint_extended ? ' · extended ✓' : '';
+        txt.textContent = d.gpu ? `GPU · ${d.gpu.split(' ').slice(-2).join(' ')}${extTxt}` : `CPU · ready${extTxt}`;
+        document.getElementById('footer-status').textContent = `both checkpoints loaded · ${d.device}`;
+      } else {
+        pill.className = 'error';
+        txt.textContent = !d.checkpoint_baseline ? 'baseline missing' : 'debiased missing';
+      }
+    } catch {
+      document.getElementById('status-pill').className = 'error';
+      document.getElementById('status-text').textContent = 'backend offline';
+    }
+  }
+
+  // ── Model selection ──
+  function toggleModel(model) {
+    if (compareMode) { compareMode = false; document.getElementById('card-compare').classList.remove('active'); }
+    if (selectedModels.has(model) && selectedModels.size > 1) {
+      selectedModels.delete(model);
+    } else {
+      selectedModels.add(model);
+    }
+    updateModelUI();
+  }
+
+  function toggleCompare() {
+    compareMode = !compareMode;
+    if (compareMode) {
+      selectedModels = new Set(['baseline', 'extended', 'debiased']);
+      document.getElementById('card-compare').classList.add('active');
+    } else {
+      selectedModels = new Set(['baseline']);
+      document.getElementById('card-compare').classList.remove('active');
+    }
+    updateModelUI();
+  }
+
+  function updateModelUI() {
+    const hasBase   = selectedModels.has('baseline');
+    const hasDebias = selectedModels.has('debiased');
+    const hasExt    = selectedModels.has('extended');
+    const count     = selectedModels.size;
+
+    document.getElementById('card-baseline').className  = 'model-card' + (hasBase   ? ' selected-baseline' : '');
+    document.getElementById('card-debiased').className  = 'model-card' + (hasDebias ? ' selected-debiased' : '');
+    document.getElementById('card-extended').className  = 'model-card' + (hasExt    ? ' selected-extended' : '');
+    document.getElementById('check-baseline').textContent = hasBase   ? '✓' : '';
+    document.getElementById('check-debiased').textContent = hasDebias ? '✓' : '';
+    document.getElementById('check-extended').textContent = hasExt    ? '✓' : '';
+
+    const label = count === 3 ? 'Compare All Three Models'
+                : count === 2 ? 'Compare Selected Models'
+                : hasBase     ? 'Run Baseline'
+                : hasDebias   ? 'Run Debiased'
+                :               'Run Extended';
+    document.getElementById('run-btn-label').textContent = label;
+  }
+
+  // ── File handling ──
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+  function handleFile(file) {
+    selectedFile = file;
+    const url = URL.createObjectURL(file);
+    document.getElementById('drop-zone').style.display    = 'none';
+    document.getElementById('preview-area').style.display = 'block';
+    document.getElementById('model-selector').style.display = 'flex';
+    document.getElementById('run-btn').style.display      = 'flex';
+    document.getElementById('file-name-display').textContent = file.name;
+    document.getElementById('file-size-display').textContent = formatBytes(file.size);
+    document.getElementById('preview-loading').style.display = 'block';
+    document.getElementById('preview-thumb').style.display = 'none';
+    // Fetch thumbnail from backend
+    const thumbFd = new FormData();
+    thumbFd.append('video', file);
+    fetch(`${API_BASE}/api/thumbnail`, { method: 'POST', body: thumbFd })
+      .then(r => r.json())
+      .then(d => {
+        if (d.thumbnail) {
+          document.getElementById('preview-thumb').src = d.thumbnail;
+          document.getElementById('preview-thumb').style.display = 'block';
+          document.getElementById('preview-loading').style.display = 'none';
+        } else {
+          document.getElementById('preview-loading').textContent = 'Preview unavailable';
+        }
+      })
+      .catch(() => { document.getElementById('preview-loading').textContent = 'Preview unavailable'; });
+    hideResults();
+    updateModelUI();
+  }
+
+  function clearFile() {
+    selectedFile = null; fileInput.value = '';
+    document.getElementById('drop-zone').style.display      = 'block';
+    document.getElementById('preview-area').style.display   = 'none';
+    document.getElementById('model-selector').style.display = 'none';
+    document.getElementById('run-btn').style.display        = 'none';
+    document.getElementById('preview-thumb').src = ''; document.getElementById('preview-thumb').style.display = 'none'; document.getElementById('preview-loading').style.display = 'block'; document.getElementById('preview-loading').textContent = 'Loading preview...';
+    hideResults();
+  }
+
+  function hideResults() {
+    document.getElementById('results-area').style.display  = 'none';
+    document.getElementById('error-area').style.display    = 'none';
+    document.getElementById('loading-area').style.display  = 'none';
+    document.getElementById('comparison-callout').style.display = 'none';
+  }
+
+  // ── Prediction ──
+  const loadingMessages = ['Sampling frames uniformly...', 'Preprocessing & normalizing...', 'Running R3D-18 inference...', 'Ranking predictions...'];
+  let loadingTimer = null;
+
+  function startLoading() {
+    let i = 0;
+    document.getElementById('loading-label').textContent = loadingMessages[0];
+    loadingTimer = setInterval(() => {
+      i = (i + 1) % loadingMessages.length;
+      document.getElementById('loading-label').textContent = loadingMessages[i];
+    }, 1400);
+  }
+
+  async function predict(model) {
+    const fd = new FormData();
+    fd.append('video', selectedFile);
+    fd.append('model', model);
+    const res  = await fetch(`${API_BASE}/api/predict`, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || 'Unknown error');
+    return data;
+  }
+
+  async function runPrediction() {
+    if (!selectedFile) return;
+    const btn = document.getElementById('run-btn');
+    btn.disabled = true;
+    btn.innerHTML = `<div class="spinner" style="width:18px;height:18px;margin:0;border-width:2px"></div> Analyzing...`;
+    hideResults();
+    document.getElementById('loading-area').style.display = 'block';
+    startLoading();
+
+    const both = selectedModels.has('baseline') && selectedModels.has('debiased');
+
+    try {
+      let baselineData = null, extendedData = null, debiasedData = null;
+
+      const promises = {};
+      if (selectedModels.has('baseline')) promises.baseline = predict('baseline');
+      if (selectedModels.has('extended')) promises.extended = predict('extended');
+      if (selectedModels.has('debiased')) promises.debiased = predict('debiased');
+      const keys = Object.keys(promises);
+      const vals = await Promise.all(keys.map(k => promises[k]));
+      const results = {};
+      keys.forEach((k, i) => results[k] = vals[i]);
+      baselineData  = results.baseline || null;
+      extendedData  = results.extended || null;
+      debiasedData  = results.debiased || null;
+
+      clearInterval(loadingTimer);
+      document.getElementById('loading-area').style.display = 'none';
+      showResults(baselineData, extendedData, debiasedData);
+    } catch (err) {
+      clearInterval(loadingTimer);
+      document.getElementById('loading-area').style.display = 'none';
+      document.getElementById('error-msg').textContent = err.message;
+      document.getElementById('error-area').style.display = 'block';
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M5 3L13 8L5 13V3Z" fill="white"/></svg> <span id="run-btn-label">${document.getElementById('run-btn-label')?.textContent || 'Run Analysis'}</span>`;
+    updateModelUI();
+  }
+
+  function buildPredList(preds, containerId, isDebiased, panelType) {
+    const list = document.getElementById(containerId);
+    list.innerHTML = '';
+    preds.forEach((p, i) => {
+      const row = document.createElement('div');
+      row.className = 'pred-row';
+      const isTop = i === 0;
+      const panelClass = isTop ? (panelType === 'extended' ? 'extended-panel' : isDebiased ? 'debiased-panel' : '') : '';
+      row.innerHTML = `
+        <span class="pred-rank ${isTop ? 'top' : ''} ${panelClass}">${i+1}</span>
+        <div>
+          <div class="pred-class-name">${p.class.replace(/_/g,' ')}</div>
+          <div class="pred-bar-bg"><div class="pred-bar-fill" style="width:0%" data-pct="${p.confidence}"></div></div>
+        </div>
+        <span class="pred-pct ${isTop ? 'top' : ''} ${panelClass}">${p.confidence.toFixed(1)}%</span>`;
+      list.appendChild(row);
+    });
+    setTimeout(() => {
+      list.querySelectorAll('.pred-bar-fill').forEach(b => b.style.width = b.dataset.pct + '%');
+    }, 60);
+  }
+
+  function showResults(baselineData, extendedData, debiasedData) {
+    const grid  = document.getElementById('results-grid');
+    const count = [baselineData, extendedData, debiasedData].filter(Boolean).length;
+    grid.className = count === 3 ? 'results-grid triple' : count === 2 ? 'results-grid' : 'results-grid single';
+
+    if (baselineData) {
+      const p = baselineData.predictions[0];
+      document.getElementById('panel-baseline').style.display = 'block';
+      document.getElementById('baseline-top-class').textContent = p.class.replace(/_/g,' ');
+      document.getElementById('baseline-top-conf').textContent  = `Confidence: ${p.confidence.toFixed(1)}%`;
+      buildPredList(baselineData.predictions, 'baseline-pred-list', false);
+      document.getElementById('chip-device').textContent = baselineData.device;
+    }
+
+    if (extendedData) {
+      const p = extendedData.predictions[0];
+      document.getElementById('panel-extended').style.display = 'block';
+      document.getElementById('extended-top-class').textContent = p.class.replace(/_/g,' ');
+      document.getElementById('extended-top-conf').textContent  = `Confidence: ${p.confidence.toFixed(1)}%`;
+      buildPredList(extendedData.predictions, 'extended-pred-list', false, 'extended');
+    }
+
+    if (debiasedData) {
+      const p = debiasedData.predictions[0];
+      document.getElementById('panel-debiased').style.display = 'block';
+      document.getElementById('debiased-top-class').textContent = p.class.replace(/_/g,' ');
+      document.getElementById('debiased-top-conf').textContent  = `Confidence: ${p.confidence.toFixed(1)}%`;
+      buildPredList(debiasedData.predictions, 'debiased-pred-list', true);
+    }
+
+    // Comparison callout
+    if (count >= 2) {
+      const callout = document.getElementById('comparison-callout');
+      callout.style.display = 'block';
+      const predictions = [baselineData, extendedData, debiasedData].filter(Boolean).map(d => d.predictions[0]);
+      const classes = predictions.map(p => p.class);
+      const allAgree = classes.every(c => c === classes[0]);
+      const matchEl = document.getElementById('callout-match');
+      if (allAgree) {
+        matchEl.textContent = `✓ All models agree — "${classes[0].replace(/_/g,' ')}"`;
+        matchEl.className   = 'callout-match agree';
+      } else {
+        const parts = [baselineData && `Baseline: "${baselineData.predictions[0].class.replace(/_/g,' ')}"`,
+                       extendedData && `Extended: "${extendedData.predictions[0].class.replace(/_/g,' ')}"`,
+                       debiasedData && `Debiased: "${debiasedData.predictions[0].class.replace(/_/g,' ')}"`].filter(Boolean);
+        matchEl.textContent = `✗ Disagree — ${parts.join(' | ')}`;
+        matchEl.className   = 'callout-match disagree';
+      }
+      const deltaText = [];
+      if (baselineData && extendedData) deltaText.push(`Ext vs Base: ${(extendedData.predictions[0].confidence - baselineData.predictions[0].confidence).toFixed(1)}%`);
+      if (baselineData && debiasedData) deltaText.push(`Deb vs Base: ${(debiasedData.predictions[0].confidence - baselineData.predictions[0].confidence).toFixed(1)}%`);
+      document.getElementById('callout-delta').textContent = deltaText.join('  |  ');
+    }
+
+    document.getElementById('results-area').style.display = 'block';
+  }
+
+  function formatBytes(b) {
+    if (b < 1024*1024) return `${(b/1024).toFixed(1)} KB`;
+    return `${(b/1024/1024).toFixed(1)} MB`;
+  }
+
+  checkStatus();
+</script>
+</body>
+</html>

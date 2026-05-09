@@ -1,0 +1,16 @@
+
+==========================================================
+  SCENE BIAS RESULTS — DEBIASED
+==========================================================
+  Normal  (rgb)         :  82.02%
+  Person-only           :  81.65%
+  Background-only       :  10.81%
+----------------------------------------------------------
+  Robustness gap        :   0.37%
+    (normal - person_only; lower = more robust)
+
+  Background bias score :  13.18%
+    (bg_only / normal; higher = more scene-biased)
+
+  Interpretation: Low scene bias
+==========================================================

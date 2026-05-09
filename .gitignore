@@ -1,0 +1,27 @@
+# Create a .gitignore first
+cat > ~/FCV_PROJECT/.gitignore << 'EOF'
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Large data files
+data/UCF101/
+data/UCF101_masked/
+data/UCF101TrainTestSplits-RecognitionTask/
+
+# Model files (too large for git)
+checkpoints/*.pth
+selfie_multiclass.tflite
+
+# Logs and cache
+*.log
+.cache/
+__pycache__/
+
+# OS
+.DS_Store
+EOF
